@@ -49,6 +49,22 @@ export default function JobsPage() {
     }
   };
 
+  const handleDownloadPDF = async (cvId: number, filename: string) => {
+    try {
+      const response = await agentAPI.exportPDF(cvId);
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `${filename}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading PDF:', error);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -131,6 +147,12 @@ export default function JobsPage() {
                 className="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
               >
                 Copy to Clipboard
+              </button>
+              <button
+                onClick={() => handleDownloadPDF(selectedCV.id, 'tailored_cv')}
+                className="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              >
+                Download PDF
               </button>
             </div>
           ) : (

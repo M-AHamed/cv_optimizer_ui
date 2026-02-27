@@ -6,6 +6,20 @@ import { useAuthStore } from '@/lib/auth-store';
 import { usersAPI } from '@/lib/api';
 import { UserSettings } from '@/types';
 
+interface UsageStats {
+  total_requests: number;
+  total_tokens_input: number;
+  total_tokens_output: number;
+  total_estimated_cost: number;
+  success_count: number;
+  failure_count: number;
+  provider_breakdown: {
+    provider: string;
+    count: number;
+    cost: number;
+  }[];
+}
+
 export default function SettingsPage() {
   const { isAuthenticated } = useAuthStore();
   const router = useRouter();
@@ -13,6 +27,7 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [usageStats, setUsageStats] = useState<UsageStats | null>(null);
   const [formData, setFormData] = useState({
     openai_key: '',
     anthropic_key: '',
@@ -33,16 +48,20 @@ export default function SettingsPage() {
 
   const loadSettings = async () => {
     try {
-      const res = await usersAPI.getSettings();
-      setSettings(res.data);
+      const [settingsRes, usageRes] = await Promise.all([
+        usersAPI.getSettings(),
+        usersAPI.getUsage()
+      ]);
+      setSettings(settingsRes.data);
+      setUsageStats(usageRes.data);
       setFormData({
-        openai_key: res.data.openai_key || '',
-        anthropic_key: res.data.anthropic_key || '',
-        azure_api_key: res.data.azure_api_key || '',
-        azure_endpoint: res.data.azure_endpoint || '',
-        azure_deployment: res.data.azure_deployment || '',
-        ollama_url: res.data.ollama_url || 'http://localhost:11434',
-        default_provider: res.data.default_provider || 'openai',
+        openai_key: settingsRes.data.openai_key || '',
+        anthropic_key: settingsRes.data.anthropic_key || '',
+        azure_api_key: settingsRes.data.azure_api_key || '',
+        azure_endpoint: settingsRes.data.azure_endpoint || '',
+        azure_deployment: settingsRes.data.azure_deployment || '',
+        ollama_url: settingsRes.data.ollama_url || 'http://localhost:11434',
+        default_provider: settingsRes.data.default_provider || 'openai',
       });
     } catch (error) {
       console.error('Error loading settings:', error);
@@ -187,6 +206,51 @@ export default function SettingsPage() {
           {saved && <span className="text-sm text-green-600">Settings saved successfully!</span>}
         </div>
       </div>
+
+      {usageStats && (
+        <div className="bg-white rounded-lg shadow p-6 space-y-6">
+          <div>
+            <h2 className="text-lg font-medium text-gray-900 mb-4">Usage Statistics</h2>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <p className="text-sm text-gray-500">Total Requests</p>
+              <p className="text-2xl font-bold text-gray-900">{usageStats.total_requests}</p>
+            </div>
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <p className="text-sm text-gray-500">Tokens In</p>
+              <p className="text-2xl font-bold text-gray-900">{usageStats.total_tokens_input.toLocaleString()}</p>
+            </div>
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <p className="text-sm text-gray-500">Tokens Out</p>
+              <p className="text-2xl font-bold text-gray-900">{usageStats.total_tokens_output.toLocaleString()}</p>
+            </div>
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <p className="text-sm text-gray-500">Est. Cost</p>
+              <p className="text-2xl font-bold text-gray-900">${usageStats.total_estimated_cost.toFixed(4)}</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-medium text-gray-700 mb-3">Provider Breakdown</h3>
+            <div className="space-y-2">
+              {usageStats.provider_breakdown.map((provider) => (
+                <div key={provider.provider} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span className="text-sm font-medium text-gray-900 capitalize">{provider.provider}</span>
+                  <div className="flex gap-4">
+                    <span className="text-sm text-gray-500">{provider.count} requests</span>
+                    <span className="text-sm text-gray-900">${provider.cost.toFixed(4)}</span>
+                  </div>
+                </div>
+              ))}
+              {usageStats.provider_breakdown.length === 0 && (
+                <p className="text-sm text-gray-500">No usage data yet</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

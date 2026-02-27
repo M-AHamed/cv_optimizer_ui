@@ -68,6 +68,7 @@ export const usersAPI = {
     ollama_url?: string;
     default_provider?: string;
   }) => api.put('/users/me/settings', data),
+  getUsage: () => api.get('/users/me/usage'),
 };
 
 export const cvAPI = {
@@ -98,4 +99,6 @@ export const agentAPI = {
   tailorCV: (jobDescription: string) =>
     api.post('/agent/tailor', { job_description: jobDescription }),
   listTailored: () => api.get('/agent/tailor'),
+  exportPDF: (id: number) => 
+    api.get(`/agent/tailor/${id}/export`, { responseType: 'blob' }),
 };
